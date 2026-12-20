@@ -1,0 +1,2542 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Жангир и Арина — Наш год (20 мая → Новый год)</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: rgba(15, 23, 42, 0.84);
+      --border: rgba(255, 255, 255, 0.2);
+      --accent: #facc15;
+      --pink: #fb7185;
+      --violet: #c084fc;
+      --cyan: #38bdf8;
+      --green: #4ade80;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    #game-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    canvas#world {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+    }
+
+    /* Top HUD */
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-pill.cloud-on {
+      border-color: rgba(74, 222, 128, 0.65);
+      color: #dcfce7;
+    }
+
+    .hud-btn {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 6px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(8px);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      border-color: var(--accent);
+      background: rgba(30, 41, 59, 0.94);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    .season-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    /* Chapter Quick Bar */
+    .chapter-bar {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 6px 8px;
+      z-index: 10;
+      max-width: calc(100% - 24px);
+      overflow-x: auto;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .chapter-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chap-chip {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .chap-chip:hover {
+      color: #fff;
+      border-color: var(--accent);
+      background: rgba(250, 204, 21, 0.15);
+    }
+
+    .chap-chip.opened {
+      color: #dcfce7;
+      border-color: rgba(74, 222, 128, 0.55);
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.25), rgba(16, 185, 129, 0.16));
+    }
+
+    /* Interact Prompt */
+    .interact-prompt {
+      position: absolute;
+      bottom: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: none;
+    }
+
+    .interact-prompt.visible {
+      display: block;
+      animation: bouncePrompt 1.05s infinite ease-in-out;
+    }
+
+    .interact-btn {
+      background: linear-gradient(135deg, #fde047, #f59e0b);
+      color: #111827;
+      border: 3px solid #111827;
+      border-radius: 12px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #92400e, 0 12px 24px rgba(0, 0, 0, 0.45);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .interact-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #92400e;
+    }
+
+    @keyframes bouncePrompt {
+      0%, 100% { transform: translate(-50%, 0); }
+      50% { transform: translate(-50%, -6px); }
+    }
+
+    /* Analog Virtual Joystick */
+    .joystick-wrap {
+      position: absolute;
+      bottom: 74px;
+      left: 20px;
+      z-index: 11;
+      width: 118px;
+      height: 118px;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.2s ease;
+    }
+
+    .joystick-wrap.hidden {
+      display: none;
+    }
+
+    .joystick-base {
+      position: relative;
+      width: 114px;
+      height: 114px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(30, 41, 59, 0.55), rgba(15, 23, 42, 0.8));
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42), inset 0 0 22px rgba(244, 114, 182, 0.14);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .joystick-base.active {
+      border-color: #f472b6;
+      box-shadow: 0 8px 26px rgba(244, 114, 182, 0.35), inset 0 0 24px rgba(250, 204, 21, 0.22);
+      cursor: grabbing;
+    }
+
+    .joystick-knob {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fde047, #fb7185);
+      border: 2.5px solid #0f172a;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+      transform: translate(0px, 0px);
+      transition: transform 0.06s ease-out;
+    }
+
+    .joystick-base.active .joystick-knob {
+      transition: none;
+    }
+
+    @media (pointer: coarse), (max-width: 768px) {
+      .chapter-bar {
+        bottom: 10px;
+      }
+      .interact-prompt {
+        bottom: 84px;
+        left: auto;
+        right: 16px;
+        transform: none;
+      }
+      @keyframes bouncePrompt {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-6px); }
+      }
+    }
+
+    /* Polaroid Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 12, 24, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .polaroid-card {
+      position: relative;
+      background: linear-gradient(180deg, #fffdfa 0%, #f8f4ed 100%);
+      color: #1e293b;
+      width: 100%;
+      max-width: 580px;
+      border-radius: 8px;
+      padding: 20px 20px 24px;
+      box-shadow: 0 26px 65px rgba(0, 0, 0, 0.65);
+      transform: rotate(-0.8deg);
+      animation: popCard 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    @keyframes popCard {
+      from { transform: scale(0.92) rotate(-2deg); opacity: 0; }
+      to { transform: scale(1) rotate(-0.8deg); opacity: 1; }
+    }
+
+    .polaroid-tape {
+      position: absolute;
+      top: -13px;
+      left: 50%;
+      transform: translateX(-50%) rotate(1.5deg);
+      width: 104px;
+      height: 24px;
+      background: linear-gradient(90deg, rgba(251, 113, 133, 0.72), rgba(250, 204, 21, 0.76));
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+      border-radius: 2px;
+    }
+
+    .polaroid-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 580px) {
+      .polaroid-grid {
+        grid-template-columns: 1fr;
+      }
+      .polaroid-card {
+        transform: none;
+        padding: 16px;
+        max-height: 92vh;
+        overflow-y: auto;
+      }
+    }
+
+    .polaroid-photo-wrap {
+      position: relative;
+      background: #0f172a;
+      border-radius: 5px;
+      overflow: hidden;
+      aspect-ratio: 4 / 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #e2e8f0;
+      box-shadow: inset 0 0 12px rgba(0,0,0,0.2);
+    }
+
+    .polaroid-photo-wrap img,
+    .polaroid-photo-wrap canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .photo-upload-btn {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgba(15, 23, 42, 0.86);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .photo-upload-btn:hover {
+      background: rgba(244, 114, 182, 0.92);
+      color: #0f172a;
+      border-color: transparent;
+    }
+
+    .photo-reset-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(15, 23, 42, 0.82);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 6px;
+      width: 26px;
+      height: 26px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .photo-reset-btn:hover {
+      background: rgba(220, 38, 38, 0.92);
+    }
+
+    .polaroid-notes {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 4px 2px;
+    }
+
+    .polaroid-badge {
+      display: inline-block;
+      align-self: flex-start;
+      background: linear-gradient(135deg, #fde68a, #fbcfe8);
+      color: #7c2d12;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 10px;
+    }
+
+    .polaroid-title {
+      font-family: 'Georgia', 'Times New Roman', serif;
+      font-style: italic;
+      font-size: 21px;
+      line-height: 1.28;
+      color: #0f172a;
+      margin: 0 0 10px;
+    }
+
+    .polaroid-text {
+      font-family: 'Georgia', 'Times New Roman', serif;
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: #334155;
+      margin: 0 0 8px;
+      width: 100%;
+      min-height: 86px;
+      border: 1px dashed transparent;
+      border-radius: 6px;
+      padding: 4px 6px;
+      background: transparent;
+      resize: vertical;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .polaroid-text:hover,
+    .polaroid-text:focus {
+      border-color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .save-hint {
+      font-size: 11px;
+      color: #64748b;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .polaroid-date {
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+      font-style: italic;
+    }
+
+    .polaroid-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed #cbd5e1;
+      flex-wrap: wrap;
+    }
+
+    .btn-polaroid {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #0f172a;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-polaroid:hover {
+      background: #f1f5f9;
+    }
+
+    .btn-polaroid.primary {
+      background: linear-gradient(135deg, #0f172a, #334155);
+      color: #fff;
+      border-color: #0f172a;
+    }
+
+    .btn-polaroid.save-caption {
+      background: linear-gradient(135deg, #f472b6, #fb7185);
+      color: #fff;
+      border-color: transparent;
+      padding: 3px 9px;
+      font-size: 11px;
+    }
+
+    /* Settings Modal */
+    .settings-card {
+      background: #181d2c;
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      width: 100%;
+      max-width: 390px;
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.65);
+    }
+
+    .settings-card h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+    }
+
+    .settings-card p {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .field-group {
+      margin-bottom: 12px;
+    }
+
+    .field-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .field-group input {
+      width: 100%;
+      background: #0f131f;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      padding: 9px 11px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .field-group input:focus {
+      border-color: #f472b6;
+    }
+
+    .settings-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .music-card {
+      max-width: 470px;
+    }
+
+    .music-row {
+      background: #0f131f;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .music-row-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 7px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .music-status {
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+
+    .music-status.custom {
+      color: #4ade80;
+    }
+
+    .music-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .music-controls input[type="text"] {
+      flex: 1;
+      background: #181d2c;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 7px;
+      padding: 6px 8px;
+      color: #f8fafc;
+      font-size: 12px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .music-mini-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 7px;
+      padding: 6px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .music-mini-btn:hover {
+      border-color: #facc15;
+    }
+
+    .music-mini-btn.danger:hover {
+      background: rgba(220, 38, 38, 0.85);
+      border-color: transparent;
+    }
+
+    /* Toast */
+    .toast {
+      position: absolute;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(135deg, #fde047, #fb7185);
+      color: #0f172a;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      z-index: 25;
+      display: none;
+    }
+
+    .toast.show {
+      display: block;
+      animation: fadeIn 0.2s ease;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="world"></canvas>
+
+    <div class="hud-top">
+      <div class="hud-group">
+        <div class="hud-pill" id="season-pill">
+          <span class="season-dot" id="season-dot"></span>
+          <span id="season-label">Весна · 20 мая</span>
+        </div>
+        <div class="hud-pill">
+          <span>Открыто: <strong id="progress-count">0 / 8</strong></span>
+        </div>
+        <div class="hud-pill" id="sync-pill" title="Статус синхронизации с Supabase">
+          <span id="sync-label">💾 Локально</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <button class="hud-btn" id="btn-joystick" title="Показать или скрыть джойстик">🕹️ Джойстик</button>
+        <button class="hud-btn" id="btn-music-settings" title="Своя музыка по сезонам">🎵 Музыка</button>
+        <button class="hud-btn" id="btn-sound" title="Включить или выключить звук">🔊 Звук</button>
+        <button class="hud-btn" id="btn-settings">✏️ Имена</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <div class="interact-prompt" id="interact-prompt">
+      <button class="interact-btn" id="btn-interact">🎁 Смотреть главу</button>
+    </div>
+
+    <div class="joystick-wrap" id="joystick-wrap">
+      <div class="joystick-base" id="joystick-base">
+        <div class="joystick-knob" id="joystick-knob"></div>
+      </div>
+    </div>
+
+    <div class="chapter-bar" id="chapter-bar"></div>
+  </div>
+
+  <!-- Polaroid Memory Modal -->
+  <div class="modal-backdrop" id="polaroid-modal">
+    <div class="polaroid-card">
+      <div class="polaroid-tape"></div>
+      <div class="polaroid-grid">
+        <div class="polaroid-photo-wrap" id="polaroid-media">
+          <canvas id="polaroid-art" width="240" height="300"></canvas>
+          <img id="polaroid-img" alt="Фото воспоминания" style="display:none;" />
+          <button class="photo-reset-btn" id="btn-reset-photo" style="display:none;" title="Вернуть пиксельную сценку">✕</button>
+          <label class="photo-upload-btn" for="photo-input">📷 Фото / скрин</label>
+          <input type="file" id="photo-input" accept="image/*" style="display:none;" />
+        </div>
+        <div class="polaroid-notes">
+          <div>
+            <span class="polaroid-badge" id="modal-badge">Глава 1</span>
+            <h3 class="polaroid-title" id="modal-title">Тот самый день, 20 мая</h3>
+            <textarea class="polaroid-text" id="modal-text" rows="5" placeholder="Напиши тёплую подпись..."></textarea>
+            <div class="save-hint">
+              <span>Можно редактировать текст</span>
+              <button class="btn-polaroid save-caption" id="btn-save-caption">Сохранить текст</button>
+            </div>
+          </div>
+          <div>
+            <div class="polaroid-date" id="modal-date">20 мая 2026</div>
+            <div class="polaroid-actions">
+              <button class="btn-polaroid" id="btn-prev-chap">← Пред.</button>
+              <button class="btn-polaroid" id="btn-next-chap">След. →</button>
+              <button class="btn-polaroid primary" id="btn-close-modal">Закрыть</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Names Settings Modal -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="settings-card">
+      <h2>Настройка персонажей</h2>
+      <p>Имена сразу сохраняются (и в облаке Supabase, если он подключён).</p>
+      <div class="field-group">
+        <label for="input-player-name">Твоё имя</label>
+        <input type="text" id="input-player-name" maxlength="16" placeholder="Жангир" />
+      </div>
+      <div class="field-group">
+        <label for="input-partner-name">Имя девушки</label>
+        <input type="text" id="input-partner-name" maxlength="16" placeholder="Арина" />
+      </div>
+      <div class="settings-actions">
+        <button class="btn-polaroid" id="btn-cancel-settings">Отмена</button>
+        <button class="btn-polaroid primary" id="btn-save-settings">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Seasonal Music Modal -->
+  <div class="modal-backdrop" id="music-modal">
+    <div class="settings-card music-card">
+      <h2>Музыка по сезонам</h2>
+      <p>Загрузи свой MP3 или вставь прямую ссылку на аудио для каждого сезона. Сохраняется локально (и в Supabase, если подключён).</p>
+      <div id="music-rows"></div>
+      <div class="settings-actions">
+        <button class="btn-polaroid primary" id="btn-close-music">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // ПОДКЛЮЧЕНИЕ SUPABASE (вставь свои публичные Project URL и anon key)
+    // =========================================================================
+    const SUPABASE_CONFIG = {
+      url: 'https://kfvuhhyzchfcczqhlajm.supabase.co',
+      anonKey: 'sb_publishable_wjZYyAvLqoThhxsP6asUcg_v8eIgANS',
+      bucket: 'memories'
+    };
+
+    // =========================================================================
+    // КОНФИГ ИГРЫ: Жангир и Арина — 20 мая → Новый год
+    // =========================================================================
+    const GAME_CONFIG = {
+      names: {
+        player: 'Жангир',
+        partner: 'Арина'
+      },
+      worldWidth: 2560,
+      worldHeight: 1100,
+      chapters: [
+        {
+          id: 'may',
+          shortLabel: '20 мая',
+          badge: 'Глава 1 · Весна',
+          title: 'Тот самый день, 20 мая',
+          date: '20 мая 2026, среда',
+          season: 'spring',
+          text: 'День, с которого всё началось. Немного неловко, но уже тогда было понятно, что с тобой максимально легко и тепло.',
+          x: 240,
+          y: 540,
+          photoUrl: '',
+          artTheme: 'sakura'
+        },
+        {
+          id: 'june',
+          shortLabel: 'Июнь',
+          badge: 'Глава 2 · Лето',
+          title: 'Первое лето вдвоём',
+          date: 'Июнь 2026',
+          season: 'summer',
+          text: 'Тёплые вечера, долгие прогулки без цели и ощущение, что времени вместе всегда чуть-чуть не хватает.',
+          x: 560,
+          y: 380,
+          photoUrl: '',
+          artTheme: 'sun'
+        },
+        {
+          id: 'july',
+          shortLabel: 'Июль',
+          badge: 'Глава 3 · Лето',
+          title: 'Закаты и смех',
+          date: 'Июль 2026',
+          season: 'summer',
+          text: 'Середина лета, музыка, яркие вечера и моменты у воды, которые хочется пересматривать снова и снова.',
+          x: 880,
+          y: 660,
+          photoUrl: '',
+          artTheme: 'lake'
+        },
+        {
+          id: 'august',
+          shortLabel: 'Август',
+          badge: 'Глава 4 · Лето',
+          title: 'Звёздные вечера',
+          date: 'Август 2026',
+          season: 'summer',
+          text: 'Последние летние ночи, когда мы уже понимали друг друга с полуслова, будто знакомы целую вечность.',
+          x: 1180,
+          y: 440,
+          photoUrl: '',
+          artTheme: 'stars'
+        },
+        {
+          id: 'september',
+          shortLabel: 'Сентябрь',
+          badge: 'Глава 5 · Осень',
+          title: 'Золотая осень',
+          date: 'Сентябрь 2026',
+          season: 'autumn',
+          text: 'Учёба, дела, первые жёлтые листья и наши сообщения посреди дня, которые мгновенно поднимают настроение.',
+          x: 1480,
+          y: 610,
+          photoUrl: '',
+          artTheme: 'leaves'
+        },
+        {
+          id: 'october',
+          shortLabel: 'Октябрь',
+          badge: 'Глава 6 · Осень',
+          title: 'Кофе и разговоры',
+          date: 'Октябрь 2026',
+          season: 'autumn',
+          text: 'Прохладный ветер, горячий кофе в руках и бесконечные разговоры обо всём на свете.',
+          x: 1760,
+          y: 390,
+          photoUrl: '',
+          artTheme: 'coffee'
+        },
+        {
+          id: 'november',
+          shortLabel: 'Ноябрь',
+          badge: 'Глава 7 · Осень',
+          title: 'Первый снег',
+          date: 'Ноябрь 2026',
+          season: 'autumn',
+          text: 'На улице холодает и приходит зима, но рядом с тобой всегда уютно, тепло и спокойно.',
+          x: 2040,
+          y: 590,
+          photoUrl: '',
+          artTheme: 'lamp'
+        },
+        {
+          id: 'december',
+          shortLabel: 'Новый год',
+          badge: 'Глава 8 · Финал',
+          title: 'Наш первый Новый год',
+          date: '31 декабря 2026',
+          season: 'winter',
+          text: 'С 20 мая прошло чуть больше семи месяцев, а кажется — целая маленькая жизнь. С Новым годом, Арина! Дальше — ещё круче.',
+          x: 2340,
+          y: 490,
+          photoUrl: '',
+          artTheme: 'newyear'
+        }
+      ]
+    };
+
+    // =========================================================================
+    // СОСТОЯНИЕ И СИНХРОНИЗАЦИЯ (Supabase + локальный фолбэк IndexedDB)
+    // =========================================================================
+    const canvas = document.getElementById('world');
+    const ctx = canvas.getContext('2d');
+
+    let supa = null;
+    const isSupabaseConfigured =
+      SUPABASE_CONFIG.url.startsWith('https://') &&
+      !SUPABASE_CONFIG.url.includes('PASTE_YOUR') &&
+      !SUPABASE_CONFIG.anonKey.includes('PASTE_YOUR') &&
+      window.supabase &&
+      typeof window.supabase.createClient === 'function';
+
+    if (isSupabaseConfigured) {
+      try {
+        supa = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
+      } catch (e) {
+        supa = null;
+      }
+    }
+
+    const state = {
+      names: { ...GAME_CONFIG.names },
+      opened: new Set(),
+      customPhotos: {},
+      player: { x: 130, y: 540, vx: 0, vy: 0, dir: 1, step: 0, moving: false },
+      partner: { x: 92, y: 548, dir: 1, step: 0, moving: false },
+      camera: { x: 0, y: 0 },
+      keys: {},
+      joyVec: { x: 0, y: 0 },
+      joystickVisible: true,
+      nearChapterIndex: -1,
+      activeChapterIndex: -1,
+      soundEnabled: true,
+      audioCtx: null,
+      musicGain: null,
+      currentSeason: 'spring',
+      musicTimer: null,
+      musicStep: 0,
+      audioUnlocked: false,
+      customMusic: { spring: '', summer: '', autumn: '', winter: '' },
+      customMusicNames: { spring: '', summer: '', autumn: '', winter: '' },
+      activeAudioEl: null,
+      particles: [],
+      hearts: [],
+      heartTimer: 0,
+      tick: 0
+    };
+
+    function updateSyncBadge(online, text) {
+      const pill = document.getElementById('sync-pill');
+      const label = document.getElementById('sync-label');
+      pill.classList.toggle('cloud-on', Boolean(online));
+      label.textContent = text;
+    }
+
+    // Локальное хранилище (работает как кэш и фолбэк без ключей)
+    try {
+      const savedNames = localStorage.getItem('pixel_year_names_za');
+      if (savedNames) {
+        const parsed = JSON.parse(savedNames);
+        if (parsed.player) state.names.player = parsed.player;
+        if (parsed.partner) state.names.partner = parsed.partner;
+      }
+      const savedOpened = localStorage.getItem('pixel_year_opened_za');
+      if (savedOpened) {
+        JSON.parse(savedOpened).forEach(id => state.opened.add(id));
+      }
+      const savedTexts = localStorage.getItem('pixel_year_texts_za');
+      if (savedTexts) {
+        const parsed = JSON.parse(savedTexts);
+        GAME_CONFIG.chapters.forEach(c => {
+          if (parsed[c.id]) c.text = parsed[c.id];
+        });
+      }
+      const savedMusic = localStorage.getItem('pixel_year_music_za');
+      if (savedMusic) {
+        const parsed = JSON.parse(savedMusic);
+        if (parsed.urls) state.customMusic = { ...state.customMusic, ...parsed.urls };
+        if (parsed.names) state.customMusicNames = { ...state.customMusicNames, ...parsed.names };
+      }
+    } catch (_) {}
+
+    function saveLocalProgress() {
+      try {
+        localStorage.setItem('pixel_year_names_za', JSON.stringify(state.names));
+        localStorage.setItem('pixel_year_opened_za', JSON.stringify([...state.opened]));
+        const texts = {};
+        GAME_CONFIG.chapters.forEach(c => { texts[c.id] = c.text; });
+        localStorage.setItem('pixel_year_texts_za', JSON.stringify(texts));
+        const urlOnly = {};
+        const nameOnly = {};
+        Object.keys(state.customMusic).forEach(k => {
+          const v = state.customMusic[k] || '';
+          if (!v.startsWith('data:')) urlOnly[k] = v;
+          if (state.customMusicNames[k]) nameOnly[k] = state.customMusicNames[k];
+        });
+        localStorage.setItem('pixel_year_music_za', JSON.stringify({ urls: urlOnly, names: nameOnly }));
+      } catch (_) {}
+    }
+
+    function openPhotoDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('No IDB'));
+        const req = indexedDB.open('pixel_year_photos_za_db', 2);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos');
+          if (!db.objectStoreNames.contains('audio')) db.createObjectStore('audio');
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveAudioLocal(season, dataUrl, fileName) {
+      try {
+        const db = await openPhotoDB();
+        const tx = db.transaction('audio', 'readwrite');
+        tx.objectStore('audio').put({ dataUrl, fileName }, season);
+      } catch (_) {}
+    }
+
+    async function deleteAudioLocal(season) {
+      try {
+        const db = await openPhotoDB();
+        const tx = db.transaction('audio', 'readwrite');
+        tx.objectStore('audio').delete(season);
+      } catch (_) {}
+    }
+
+    async function loadLocalAudio() {
+      try {
+        const db = await openPhotoDB();
+        const tx = db.transaction('audio', 'readonly');
+        const store = tx.objectStore('audio');
+        const keysReq = store.getAllKeys();
+        keysReq.onsuccess = () => {
+          (keysReq.result || []).forEach(k => {
+            const getReq = store.get(k);
+            getReq.onsuccess = () => {
+              if (getReq.result && getReq.result.dataUrl && !state.customMusic[k]) {
+                state.customMusic[k] = getReq.result.dataUrl;
+                state.customMusicNames[k] = getReq.result.fileName || 'Загруженный трек';
+              }
+            };
+          });
+        };
+      } catch (_) {}
+    }
+
+    async function savePhotoLocal(chapId, dataUrl) {
+      try {
+        const db = await openPhotoDB();
+        const tx = db.transaction('photos', 'readwrite');
+        tx.objectStore('photos').put(dataUrl, chapId);
+      } catch (_) {}
+    }
+
+    async function deletePhotoLocal(chapId) {
+      try {
+        const db = await openPhotoDB();
+        const tx = db.transaction('photos', 'readwrite');
+        tx.objectStore('photos').delete(chapId);
+      } catch (_) {}
+    }
+
+    async function loadLocalPhotos() {
+      try {
+        const db = await openPhotoDB();
+        const tx = db.transaction('photos', 'readonly');
+        const store = tx.objectStore('photos');
+        const keysReq = store.getAllKeys();
+        keysReq.onsuccess = () => {
+          (keysReq.result || []).forEach(k => {
+            const getReq = store.get(k);
+            getReq.onsuccess = () => {
+              if (getReq.result && !state.customPhotos[k]) {
+                state.customPhotos[k] = getReq.result;
+              }
+            };
+          });
+        };
+      } catch (_) {}
+    }
+
+    // Supabase CRUD
+    async function syncFromSupabase() {
+      if (!supa) {
+        updateSyncBadge(false, '💾 Локально');
+        await loadLocalPhotos();
+        await loadLocalAudio();
+        return;
+      }
+      updateSyncBadge(true, '🔄 Синхронизация...');
+      try {
+        const { data: rows, error } = await supa.from('chapters').select('*');
+        if (error) throw error;
+        if (rows && rows.length) {
+          rows.forEach(r => {
+            const chap = GAME_CONFIG.chapters.find(c => c.id === r.id);
+            if (!chap) return;
+            if (typeof r.caption === 'string' && r.caption.trim()) chap.text = r.caption;
+            if (r.photo_url) state.customPhotos[r.id] = r.photo_url;
+            if (r.opened) state.opened.add(r.id);
+          });
+          renderChapterBar();
+        }
+        const { data: settingsRow } = await supa.from('settings').select('*').eq('id', 'main').maybeSingle();
+        if (settingsRow) {
+          if (settingsRow.player_name) state.names.player = settingsRow.player_name;
+          if (settingsRow.partner_name) state.names.partner = settingsRow.partner_name;
+          if (settingsRow.season_music && typeof settingsRow.season_music === 'object') {
+            Object.keys(settingsRow.season_music).forEach(k => {
+              const entry = settingsRow.season_music[k];
+              if (entry && entry.url) {
+                state.customMusic[k] = entry.url;
+                state.customMusicNames[k] = entry.name || 'Облачный трек';
+              }
+            });
+          }
+        }
+        await loadLocalAudio();
+        saveLocalProgress();
+        updateSyncBadge(true, '☁️ Supabase онлайн');
+      } catch (err) {
+        updateSyncBadge(false, '⚠️ Офлайн (локально)');
+        await loadLocalPhotos();
+      }
+    }
+
+    async function upsertChapterCloud(chapId, fields) {
+      if (!supa) return;
+      try {
+        await supa.from('chapters').upsert({
+          id: chapId,
+          updated_at: new Date().toISOString(),
+          ...fields
+        }, { onConflict: 'id' });
+      } catch (_) {}
+    }
+
+    async function saveSettingsCloud() {
+      if (!supa) return;
+      try {
+        const musicPayload = {};
+        Object.keys(state.customMusic).forEach(k => {
+          const url = state.customMusic[k];
+          if (url && !url.startsWith('data:')) {
+            musicPayload[k] = { url, name: state.customMusicNames[k] || 'Свой трек' };
+          }
+        });
+        await supa.from('settings').upsert({
+          id: 'main',
+          player_name: state.names.player,
+          partner_name: state.names.partner,
+          season_music: musicPayload,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'id' });
+      } catch (_) {}
+    }
+
+    async function uploadAudioToCloud(season, file) {
+      if (!supa) return null;
+      const ext = (file.name.split('.').pop() || 'mp3').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const path = `music-${season}-${Date.now()}.${ext || 'mp3'}`;
+      const { error } = await supa.storage.from(SUPABASE_CONFIG.bucket).upload(path, file, {
+        cacheControl: '3600',
+        upsert: true
+      });
+      if (error) throw error;
+      const { data } = supa.storage.from(SUPABASE_CONFIG.bucket).getPublicUrl(path);
+      return data ? data.publicUrl : null;
+    }
+
+    async function uploadPhotoToCloud(chapId, file) {
+      if (!supa) return null;
+      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const path = `${chapId}-${Date.now()}.${ext || 'jpg'}`;
+      const { error } = await supa.storage.from(SUPABASE_CONFIG.bucket).upload(path, file, {
+        cacheControl: '3600',
+        upsert: true
+      });
+      if (error) throw error;
+      const { data } = supa.storage.from(SUPABASE_CONFIG.bucket).getPublicUrl(path);
+      return data ? data.publicUrl : null;
+    }
+
+    // =========================================================================
+    // ЗВУК И СЕЗОННАЯ МУЗЫКА (Web Audio API)
+    // =========================================================================
+    const SEASON_MUSIC = {
+      spring: {
+        tempoMs: 420,
+        wave: 'triangle',
+        bassWave: 'sine',
+        vol: 0.055,
+        label: 'Весенняя мелодия',
+        melody: [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.00, 698.46, 523.25, 659.25, 987.77, 783.99, 659.25, 587.33, 523.25, 0],
+        bass:   [261.63, 0, 0, 0, 293.66, 0, 0, 0, 220.00, 0, 0, 0, 174.61, 0, 196.00, 0]
+      },
+      summer: {
+        tempoMs: 280,
+        wave: 'triangle',
+        bassWave: 'triangle',
+        vol: 0.05,
+        label: 'Летний вайб',
+        melody: [392.00, 493.88, 587.33, 783.99, 659.25, 587.33, 493.88, 587.33, 440.00, 523.25, 659.25, 880.00, 783.99, 659.25, 587.33, 0],
+        bass:   [196.00, 0, 246.94, 0, 220.00, 0, 261.63, 0, 174.61, 0, 220.00, 0, 196.00, 0, 246.94, 0]
+      },
+      autumn: {
+        tempoMs: 490,
+        wave: 'sine',
+        bassWave: 'triangle',
+        vol: 0.065,
+        label: 'Осенний уют',
+        melody: [440.00, 523.25, 659.25, 523.25, 392.00, 493.88, 587.33, 0, 349.23, 440.00, 523.25, 440.00, 329.63, 392.00, 493.88, 0],
+        bass:   [220.00, 0, 0, 0, 196.00, 0, 0, 0, 174.61, 0, 0, 0, 164.81, 0, 0, 0]
+      },
+      winter: {
+        tempoMs: 360,
+        wave: 'sine',
+        bassWave: 'sine',
+        vol: 0.055,
+        label: 'Новогодняя шкатулка',
+        melody: [659.25, 659.25, 659.25, 0, 659.25, 659.25, 659.25, 0, 659.25, 783.99, 523.25, 587.33, 659.25, 0, 0, 0],
+        bass:   [261.63, 0, 329.63, 0, 261.63, 0, 329.63, 0, 220.00, 0, 261.63, 0, 196.00, 0, 246.94, 0]
+      }
+    };
+
+    function initAudio() {
+      if (!state.audioCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          state.audioCtx = new AudioCtx();
+          state.musicGain = state.audioCtx.createGain();
+          state.musicGain.gain.setValueAtTime(state.soundEnabled ? 1 : 0, state.audioCtx.currentTime);
+          state.musicGain.connect(state.audioCtx.destination);
+        }
+      }
+      if (state.audioCtx && state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume();
+      }
+      if (!state.audioUnlocked && state.audioCtx) {
+        state.audioUnlocked = true;
+        startSeasonMusic(state.currentSeason);
+      }
+    }
+
+    function playTone(freq, duration, wave, volume, targetNode) {
+      if (!freq || !state.audioCtx || !state.soundEnabled) return;
+      const now = state.audioCtx.currentTime;
+      const osc = state.audioCtx.createOscillator();
+      const gain = state.audioCtx.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(targetNode || state.audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.04);
+    }
+
+    function startSeasonMusic(season) {
+      stopSeasonMusic();
+      state.currentSeason = season;
+      state.musicStep = 0;
+      if (!state.soundEnabled) return;
+
+      const customSrc = state.customMusic[season];
+      if (customSrc) {
+        const audio = new Audio(customSrc);
+        audio.loop = true;
+        audio.volume = 0.55;
+        state.activeAudioEl = audio;
+        audio.play().catch(() => {
+          // If external URL or autoplay fails, fall back silently to built-in synth
+          if (state.activeAudioEl === audio) {
+            state.activeAudioEl = null;
+            startSynthSeasonMusic(season);
+          }
+        });
+        return;
+      }
+      startSynthSeasonMusic(season);
+    }
+
+    function startSynthSeasonMusic(season) {
+      if (!state.soundEnabled || !state.audioCtx) return;
+      const track = SEASON_MUSIC[season] || SEASON_MUSIC.spring;
+      const tickMusic = () => {
+        if (!state.soundEnabled || !state.audioCtx || state.audioCtx.state !== 'running') return;
+        const idx = state.musicStep % track.melody.length;
+        const mFreq = track.melody[idx];
+        const bFreq = track.bass[idx];
+        const dur = (track.tempoMs / 1000) * 1.45;
+        if (mFreq) playTone(mFreq, dur, track.wave, track.vol, state.musicGain);
+        if (bFreq) playTone(bFreq, dur * 1.6, track.bassWave, track.vol * 0.65, state.musicGain);
+        state.musicStep += 1;
+      };
+      tickMusic();
+      state.musicTimer = setInterval(tickMusic, track.tempoMs);
+    }
+
+    function stopSeasonMusic() {
+      if (state.musicTimer) {
+        clearInterval(state.musicTimer);
+        state.musicTimer = null;
+      }
+      if (state.activeAudioEl) {
+        try {
+          state.activeAudioEl.pause();
+          state.activeAudioEl.src = '';
+        } catch (_) {}
+        state.activeAudioEl = null;
+      }
+    }
+
+    function playChime(notes = [523.25, 659.25, 783.99, 1046.5]) {
+      if (!state.soundEnabled) return;
+      initAudio();
+      if (!state.audioCtx) return;
+      const now = state.audioCtx.currentTime;
+      notes.forEach((freq, i) => {
+        const osc = state.audioCtx.createOscillator();
+        const gain = state.audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.075);
+        gain.gain.setValueAtTime(0.001, now + i * 0.075);
+        gain.gain.exponentialRampToValueAtTime(0.11, now + i * 0.075 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.075 + 0.28);
+        osc.connect(gain);
+        gain.connect(state.audioCtx.destination);
+        osc.start(now + i * 0.075);
+        osc.stop(now + i * 0.075 + 0.3);
+      });
+    }
+
+    function playStepSound() {
+      if (!state.soundEnabled || !state.audioCtx) return;
+      const now = state.audioCtx.currentTime;
+      const osc = state.audioCtx.createOscillator();
+      const gain = state.audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(175 + Math.random() * 40, now);
+      gain.gain.setValueAtTime(0.022, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.connect(gain);
+      gain.connect(state.audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.055);
+    }
+
+    // =========================================================================
+    // КРАСОЧНЫЙ МИР И СЕЗОННЫЙ ДЕКОР
+    // =========================================================================
+    const pathPoints = [
+      { x: 60, y: 540 },
+      { x: 240, y: 540 },
+      { x: 420, y: 460 },
+      { x: 560, y: 380 },
+      { x: 740, y: 520 },
+      { x: 880, y: 660 },
+      { x: 1050, y: 550 },
+      { x: 1180, y: 440 },
+      { x: 1350, y: 530 },
+      { x: 1480, y: 610 },
+      { x: 1640, y: 490 },
+      { x: 1760, y: 390 },
+      { x: 1920, y: 500 },
+      { x: 2040, y: 590 },
+      { x: 2210, y: 530 },
+      { x: 2340, y: 490 },
+      { x: 2480, y: 490 }
+    ];
+
+    function getSeasonAtX(x) {
+      if (x < 420) return 'spring';
+      if (x < 1320) return 'summer';
+      if (x < 2120) return 'autumn';
+      return 'winter';
+    }
+
+    function distToPath(px, py) {
+      let minDist = Infinity;
+      for (let i = 0; i < pathPoints.length - 1; i++) {
+        const a = pathPoints[i];
+        const b = pathPoints[i + 1];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len2 = dx * dx + dy * dy;
+        let t = ((px - a.x) * dx + (py - a.y) * dy) / len2;
+        t = Math.max(0, Math.min(1, t));
+        const cx = a.x + t * dx;
+        const cy = a.y + t * dy;
+        const d = Math.hypot(px - cx, py - cy);
+        if (d < minDist) minDist = d;
+      }
+      return minDist;
+    }
+
+    const props = [];
+    function generateWorldProps() {
+      let seed = 7731;
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+
+      for (let i = 0; i < 210; i++) {
+        const x = 60 + rand() * (GAME_CONFIG.worldWidth - 120);
+        const y = 90 + rand() * (GAME_CONFIG.worldHeight - 180);
+        if (distToPath(x, y) < 80) continue;
+        const nearChest = GAME_CONFIG.chapters.some(c => Math.hypot(c.x - x, c.y - y) < 92);
+        if (nearChest) continue;
+
+        const season = getSeasonAtX(x);
+        const r = rand();
+        let type = 'tree_green';
+        if (season === 'spring') {
+          type = r < 0.45 ? 'sakura' : r < 0.72 ? 'tree_green' : r < 0.88 ? 'flowers' : 'bush';
+        } else if (season === 'summer') {
+          type = r < 0.46 ? 'tree_green' : r < 0.7 ? 'bush' : r < 0.9 ? 'flowers' : 'sunflower';
+        } else if (season === 'autumn') {
+          type = r < 0.35 ? 'tree_autumn_red' : r < 0.65 ? 'tree_autumn_gold' : r < 0.85 ? 'bush_autumn' : 'lamp';
+        } else {
+          type = r < 0.56 ? 'pine_snow' : r < 0.78 ? 'snowdrift' : r < 0.9 ? 'snowman' : 'lamp';
+        }
+        props.push({ x, y, type, season });
+      }
+
+      // Cozy seasonal landmarks
+      props.push({ x: 300, y: 455, type: 'sakura', season: 'spring' });
+      props.push({ x: 185, y: 635, type: 'flowers', season: 'spring' });
+      props.push({ x: 1620, y: 420, type: 'lamp', season: 'autumn' });
+      props.push({ x: 1900, y: 585, type: 'lamp', season: 'autumn' });
+      props.push({ x: 2290, y: 410, type: 'newyear_tree', season: 'winter' });
+      props.push({ x: 2410, y: 455, type: 'campfire', season: 'winter' });
+      props.push({ x: 2240, y: 550, type: 'lamp', season: 'winter' });
+      props.push({ x: 2445, y: 545, type: 'lamp', season: 'winter' });
+      props.push({ x: 2340, y: 420, type: 'gift_pile', season: 'winter' });
+    }
+    generateWorldProps();
+
+    for (let i = 0; i < 120; i++) {
+      state.particles.push({
+        x: Math.random() * GAME_CONFIG.worldWidth,
+        y: Math.random() * GAME_CONFIG.worldHeight,
+        vx: -0.35 + Math.random() * 0.7,
+        vy: 0.45 + Math.random() * 1.0,
+        size: 3 + Math.floor(Math.random() * 4),
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function drawWorldGround() {
+      // Vibrant seasonal gradient
+      const grad = ctx.createLinearGradient(0, 0, GAME_CONFIG.worldWidth, 0);
+      grad.addColorStop(0.00, '#86efac');
+      grad.addColorStop(0.14, '#72d67c');
+      grad.addColorStop(0.24, '#4ade80');
+      grad.addColorStop(0.49, '#3ec46d');
+      grad.addColorStop(0.57, '#f59e0b');
+      grad.addColorStop(0.76, '#ea580c');
+      grad.addColorStop(0.84, '#c7d2fe');
+      grad.addColorStop(1.00, '#e0f2fe');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, GAME_CONFIG.worldWidth, GAME_CONFIG.worldHeight);
+
+      // Summer sparkling lake
+      ctx.fillStyle = '#0ea5e9';
+      ctx.beginPath();
+      ctx.ellipse(930, 825, 165, 76, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.ellipse(925, 818, 138, 56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Animated water shimmer
+      const shimmer = Math.sin(state.tick * 0.08) * 14;
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.fillRect(860 + shimmer, 800, 42, 4);
+      ctx.fillRect(940 - shimmer, 835, 34, 4);
+
+      // Lily pads
+      ctx.fillStyle = '#16a34a';
+      ctx.beginPath(); ctx.arc(840, 838, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(1005, 802, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f472b6';
+      ctx.fillRect(838, 834, 5, 5);
+
+      // Soft grass/leaf/snow texture tufts
+      for (let gx = 36; gx < GAME_CONFIG.worldWidth; gx += 64) {
+        for (let gy = 36; gy < GAME_CONFIG.worldHeight; gy += 64) {
+          const s = getSeasonAtX(gx);
+          ctx.fillStyle =
+            s === 'winter' ? 'rgba(255,255,255,0.75)' :
+            s === 'autumn' ? 'rgba(124,45,18,0.18)' :
+            s === 'spring' ? 'rgba(236,72,153,0.16)' :
+            'rgba(21,128,61,0.22)';
+          ctx.fillRect(gx + ((gy * 7) % 26), gy + ((gx * 3) % 26), 5, 5);
+        }
+      }
+
+      // Colorful cobblestone/sand path
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#a16207';
+      ctx.lineWidth = 58;
+      ctx.beginPath();
+      pathPoints.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 44;
+      ctx.beginPath();
+      pathPoints.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = 22;
+      ctx.setLineDash([12, 18]);
+      ctx.beginPath();
+      pathPoints.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function drawProp(p) {
+      const x = Math.round(p.x);
+      const y = Math.round(p.y);
+
+      if (p.type === 'sakura' || p.type === 'tree_green' || p.type === 'tree_autumn_red' || p.type === 'tree_autumn_gold') {
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.fillRect(x - 18, y + 7, 36, 9);
+        ctx.fillStyle = p.type === 'sakura' ? '#6d4c41' : '#78350f';
+        ctx.fillRect(x - 5, y - 16, 10, 24);
+
+        const palette = {
+          sakura: ['#ec4899', '#f472b6', '#fbcfe8'],
+          tree_green: ['#15803d', '#22c55e', '#86efac'],
+          tree_autumn_red: ['#b91c1c', '#ef4444', '#fca5a5'],
+          tree_autumn_gold: ['#b45309', '#f59e0b', '#fde047']
+        }[p.type];
+
+        ctx.fillStyle = palette[0];
+        ctx.fillRect(x - 24, y - 42, 48, 30);
+        ctx.fillRect(x - 16, y - 52, 32, 12);
+        ctx.fillStyle = palette[1];
+        ctx.fillRect(x - 20, y - 46, 40, 24);
+        ctx.fillRect(x - 12, y - 54, 24, 10);
+        ctx.fillStyle = palette[2];
+        ctx.fillRect(x - 14, y - 48, 14, 8);
+      } else if (p.type === 'pine_snow') {
+        ctx.fillStyle = 'rgba(0,0,0,0.16)';
+        ctx.fillRect(x - 16, y + 6, 32, 8);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(x - 4, y - 8, 8, 16);
+        ctx.fillStyle = '#0f766e';
+        ctx.fillRect(x - 22, y - 20, 44, 14);
+        ctx.fillRect(x - 16, y - 35, 32, 15);
+        ctx.fillRect(x - 9, y - 48, 18, 13);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(x - 18, y - 22, 36, 4);
+        ctx.fillRect(x - 12, y - 37, 24, 4);
+        ctx.fillRect(x - 6, y - 50, 12, 4);
+      } else if (p.type === 'newyear_tree') {
+        ctx.fillStyle = 'rgba(0,0,0,0.24)';
+        ctx.fillRect(x - 28, y + 10, 56, 11);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(x - 7, y - 8, 14, 20);
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(x - 32, y - 26, 64, 20);
+        ctx.fillRect(x - 24, y - 48, 48, 22);
+        ctx.fillRect(x - 14, y - 68, 28, 20);
+        // Star glow
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+        ctx.beginPath(); ctx.arc(x, y - 74, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(x - 6, y - 80, 12, 12);
+        const lights = [[-16, -20], [12, -18], [-10, -40], [10, -36], [0, -58], [-4, -14], [4, -46]];
+        lights.forEach(([lx, ly], idx) => {
+          const on = Math.floor((state.tick / 14 + idx) % 4);
+          ctx.fillStyle = ['#ef4444', '#facc15', '#38bdf8', '#f472b6'][on];
+          ctx.fillRect(x + lx, y + ly, 6, 6);
+        });
+      } else if (p.type === 'gift_pile') {
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(x - 16, y - 10, 14, 14);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(x - 10, y - 10, 3, 14); ctx.fillRect(x - 16, y - 4, 14, 3);
+        ctx.fillStyle = '#3b82f6'; ctx.fillRect(x + 2, y - 12, 16, 16);
+        ctx.fillStyle = '#f472b6'; ctx.fillRect(x + 8, y - 12, 3, 16); ctx.fillRect(x + 2, y - 5, 16, 3);
+      } else if (p.type === 'snowman') {
+        ctx.fillStyle = 'rgba(0,0,0,0.14)'; ctx.fillRect(x - 12, y + 6, 24, 6);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x - 10, y - 8, 20, 15);
+        ctx.fillRect(x - 7, y - 22, 14, 14);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(x - 8, y - 10, 16, 4);
+        ctx.fillStyle = '#f97316'; ctx.fillRect(x, y - 17, 6, 3);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(x - 4, y - 19, 2, 2); ctx.fillRect(x + 2, y - 19, 2, 2);
+      } else if (p.type === 'campfire') {
+        ctx.fillStyle = '#57534e'; ctx.fillRect(x - 14, y, 28, 8);
+        ctx.fillStyle = '#78350f'; ctx.fillRect(x - 10, y - 3, 20, 6);
+        const flicker = Math.sin(state.tick * 0.28) * 3.5;
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.32)';
+        ctx.beginPath(); ctx.arc(x, y - 10, 38 + flicker, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f97316'; ctx.fillRect(x - 8, y - 20 - flicker * 0.4, 16, 18);
+        ctx.fillStyle = '#fde047'; ctx.fillRect(x - 4, y - 15 - flicker * 0.6, 8, 12);
+      } else if (p.type === 'lamp') {
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(x - 3, y - 38, 6, 42);
+        ctx.fillRect(x - 8, y - 42, 16, 6);
+        ctx.fillStyle = '#fef08a'; ctx.fillRect(x - 5, y - 39, 10, 6);
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.22)';
+        ctx.beginPath(); ctx.arc(x, y - 35, 34, 0, Math.PI * 2); ctx.fill();
+      } else if (p.type === 'bush' || p.type === 'bush_autumn') {
+        ctx.fillStyle = p.type === 'bush_autumn' ? '#d97706' : '#16a34a';
+        ctx.fillRect(x - 13, y - 10, 26, 14);
+        ctx.fillStyle = p.type === 'bush_autumn' ? '#fbbf24' : '#4ade80';
+        ctx.fillRect(x - 9, y - 15, 18, 10);
+      } else if (p.type === 'flowers') {
+        ctx.fillStyle = '#f472b6'; ctx.fillRect(x - 7, y - 4, 5, 5);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(x + 4, y - 2, 5, 5);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(x - 1, y + 3, 5, 5);
+      } else if (p.type === 'sunflower') {
+        ctx.fillStyle = '#15803d'; ctx.fillRect(x - 2, y - 12, 4, 16);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(x - 7, y - 20, 14, 12);
+        ctx.fillStyle = '#78350f'; ctx.fillRect(x - 3, y - 16, 6, 5);
+      } else if (p.type === 'snowdrift') {
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(x - 16, y - 6, 32, 10);
+        ctx.fillStyle = '#bae6fd'; ctx.fillRect(x - 13, y + 2, 26, 3);
+      }
+    }
+
+    function drawChest(chap, idx) {
+      const x = chap.x;
+      const y = chap.y;
+      const isOpened = state.opened.has(chap.id);
+      const isNear = state.nearChapterIndex === idx;
+
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x - 22, y + 8, 44, 10);
+      ctx.fillStyle = '#64748b'; ctx.fillRect(x - 19, y + 2, 38, 10);
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(x - 17, y, 34, 4);
+
+      if (!isOpened || isNear) {
+        const pulse = 28 + Math.sin(state.tick * 0.12) * 5;
+        ctx.fillStyle = isNear ? 'rgba(250, 204, 21, 0.42)' : 'rgba(244, 114, 182, 0.24)';
+        ctx.beginPath(); ctx.arc(x, y - 10, pulse, 0, Math.PI * 2); ctx.fill();
+      }
+
+      ctx.fillStyle = '#78350f'; ctx.fillRect(x - 15, y - 22, 30, 22);
+      ctx.fillStyle = '#b45309'; ctx.fillRect(x - 13, y - 20, 26, 18);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x - 15, y - 13, 30, 4);
+      ctx.fillRect(x - 4, y - 14, 8, 7);
+
+      if (isOpened) {
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(x - 13, y - 24, 26, 4);
+      }
+
+      if (isNear) {
+        const ay = y - 50 + Math.sin(state.tick * 0.18) * 4;
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(x - 8, ay - 6);
+        ctx.lineTo(x + 8, ay - 6);
+        ctx.lineTo(x, ay + 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.font = 'bold 11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      const label = chap.shortLabel.toUpperCase();
+      const w = ctx.measureText(label).width + 14;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fillRect(x - w / 2, y + 16, w, 18);
+      ctx.fillStyle = isOpened ? '#4ade80' : '#fde047';
+      ctx.fillText(label, x, y + 29);
+
+      const statusText = isOpened ? 'ОТКРЫТО' : 'НЕ ДОСМОТРЕН';
+      ctx.font = 'bold 9px Inter, sans-serif';
+      const sw = ctx.measureText(statusText).width + 10;
+      ctx.fillStyle = isOpened ? 'rgba(22, 163, 74, 0.92)' : 'rgba(225, 29, 72, 0.92)';
+      ctx.fillRect(x - sw / 2, y - 42, sw, 14);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(statusText, x, y - 32);
+    }
+
+    function drawPixelCharacter(x, y, dir, step, isPartner, labelName) {
+      const bob = Math.abs(Math.sin(step)) * 2.8;
+      const cx = Math.round(x);
+      const cy = Math.round(y - bob);
+
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(cx - 10, Math.round(y) + 8, 20, 6);
+
+      const legOffset = Math.sin(step) * 2.5;
+      ctx.fillStyle = isPartner ? '#334155' : '#1e293b';
+      ctx.fillRect(cx - 6, cy + 2 + legOffset * 0.4, 5, 8);
+      ctx.fillRect(cx + 1, cy + 2 - legOffset * 0.4, 5, 8);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - 6, cy + 8 + legOffset * 0.4, 5, 3);
+      ctx.fillRect(cx + 1, cy + 8 - legOffset * 0.4, 5, 3);
+
+      // Hoodie / Sweater
+      ctx.fillStyle = isPartner ? '#f472b6' : '#3b82f6';
+      ctx.fillRect(cx - 8, cy - 11, 16, 14);
+      ctx.fillStyle = isPartner ? '#f9a8d4' : '#60a5fa';
+      ctx.fillRect(cx - 6, cy - 9, 12, 10);
+      if (!isPartner) {
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(cx - 2, cy - 9, 2, 6);
+        ctx.fillRect(cx + 1, cy - 9, 2, 6);
+      }
+
+      // Head
+      ctx.fillStyle = '#fde6d2';
+      ctx.fillRect(cx - 7, cy - 24, 14, 13);
+
+      // Rosy cheeks
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
+      ctx.fillRect(cx - 6, cy - 15, 3, 2);
+      ctx.fillRect(cx + 3, cy - 15, 3, 2);
+
+      // Hair
+      ctx.fillStyle = isPartner ? '#18181b' : '#451a03';
+      ctx.fillRect(cx - 8, cy - 26, 16, 6);
+      if (isPartner) {
+        ctx.fillRect(cx - 9, cy - 22, 3, 14);
+        ctx.fillRect(cx + 6, cy - 22, 3, 14);
+        // Cute yellow hairpin
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(cx + 4, cy - 23, 4, 3);
+      } else {
+        ctx.fillRect(cx - 8, cy - 23, 3, 5);
+        ctx.fillRect(cx + 5, cy - 23, 3, 5);
+      }
+
+      // Eyes
+      ctx.fillStyle = '#0f172a';
+      const eyeShift = dir * 2;
+      ctx.fillRect(cx - 4 + eyeShift, cy - 18, 2, 3);
+      ctx.fillRect(cx + 2 + eyeShift, cy - 18, 2, 3);
+
+      // Nameplate
+      ctx.font = 'bold 11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      const nw = ctx.measureText(labelName).width + 12;
+      ctx.fillStyle = isPartner ? 'rgba(157, 23, 77, 0.85)' : 'rgba(30, 58, 138, 0.85)';
+      ctx.fillRect(cx - nw / 2, cy - 43, nw, 16);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(labelName, cx, cy - 31);
+    }
+
+    function updateAndDrawParticles() {
+      state.particles.forEach(pt => {
+        const s = getSeasonAtX(pt.x);
+        pt.x += pt.vx + Math.sin(state.tick * 0.03 + pt.phase) * 0.4;
+        pt.y += pt.vy;
+        if (pt.y > GAME_CONFIG.worldHeight) {
+          pt.y = 0;
+          pt.x = Math.random() * GAME_CONFIG.worldWidth;
+        }
+        if (pt.x < 0) pt.x = GAME_CONFIG.worldWidth;
+        if (pt.x > GAME_CONFIG.worldWidth) pt.x = 0;
+
+        if (s === 'spring') ctx.fillStyle = 'rgba(244, 114, 182, 0.9)';
+        else if (s === 'summer') ctx.fillStyle = 'rgba(254, 240, 138, 0.75)';
+        else if (s === 'autumn') ctx.fillStyle = 'rgba(249, 115, 22, 0.9)';
+        else ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+
+        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+      });
+
+      state.hearts = state.hearts.filter(h => h.life > 0);
+      state.hearts.forEach(h => {
+        h.y -= 0.75;
+        h.life -= 1;
+        ctx.globalAlpha = Math.max(0, h.life / 50);
+        ctx.fillStyle = '#fb7185';
+        const hx = Math.round(h.x);
+        const hy = Math.round(h.y);
+        ctx.fillRect(hx - 4, hy - 2, 3, 3);
+        ctx.fillRect(hx + 1, hy - 2, 3, 3);
+        ctx.fillRect(hx - 5, hy, 10, 3);
+        ctx.fillRect(hx - 3, hy + 3, 6, 2);
+        ctx.fillRect(hx - 1, hy + 5, 2, 2);
+        ctx.globalAlpha = 1;
+      });
+    }
+
+    // =========================================================================
+    // ИГРОВОЙ ЦИКЛ И УПРАВЛЕНИЕ
+    // =========================================================================
+    function updateGame() {
+      state.tick += 1;
+
+      const modalOpen =
+        document.getElementById('polaroid-modal').classList.contains('open') ||
+        document.getElementById('settings-modal').classList.contains('open') || document.getElementById('music-modal').classList.contains('open');
+
+      if (!modalOpen) {
+        let dx = 0;
+        let dy = 0;
+        if (state.keys['ArrowLeft'] || state.keys['KeyA']) dx -= 1;
+        if (state.keys['ArrowRight'] || state.keys['KeyD']) dx += 1;
+        if (state.keys['ArrowUp'] || state.keys['KeyW']) dy -= 1;
+        if (state.keys['ArrowDown'] || state.keys['KeyS']) dy += 1;
+
+        if (dx === 0 && dy === 0 && (Math.abs(state.joyVec.x) > 0.08 || Math.abs(state.joyVec.y) > 0.08)) {
+          dx = state.joyVec.x;
+          dy = state.joyVec.y;
+        }
+
+        const mag = Math.hypot(dx, dy);
+        if (mag > 0.08) {
+          if (mag > 1) { dx /= mag; dy /= mag; }
+          const speed = 3.6;
+          state.player.x = Math.max(40, Math.min(GAME_CONFIG.worldWidth - 40, state.player.x + dx * speed));
+          state.player.y = Math.max(60, Math.min(GAME_CONFIG.worldHeight - 40, state.player.y + dy * speed));
+          if (Math.abs(dx) > 0.05) state.player.dir = dx > 0 ? 1 : -1;
+          state.player.step += 0.28;
+          state.player.moving = true;
+          if (state.tick % 14 === 0) playStepSound();
+        } else {
+          state.player.moving = false;
+          state.player.step = 0;
+        }
+      }
+
+      const pdx = state.player.x - state.partner.x;
+      const pdy = state.player.y - state.partner.y;
+      const pDist = Math.hypot(pdx, pdy);
+      if (pDist > 42) {
+        const followSpeed = pDist > 120 ? 3.7 : 2.9;
+        state.partner.x += (pdx / pDist) * followSpeed;
+        state.partner.y += (pdy / pDist) * followSpeed;
+        if (Math.abs(pdx) > 1) state.partner.dir = pdx > 0 ? 1 : -1;
+        state.partner.step += 0.26;
+        state.partner.moving = true;
+      } else {
+        state.partner.moving = false;
+        state.partner.step = 0;
+        state.heartTimer += 1;
+        if (state.heartTimer > 68) {
+          state.heartTimer = 0;
+          state.hearts.push({
+            x: (state.player.x + state.partner.x) / 2,
+            y: Math.min(state.player.y, state.partner.y) - 34,
+            life: 55
+          });
+        }
+      }
+
+      const targetCamX = Math.max(0, Math.min(GAME_CONFIG.worldWidth - canvas.width, state.player.x - canvas.width / 2));
+      const targetCamY = Math.max(0, Math.min(GAME_CONFIG.worldHeight - canvas.height, state.player.y - canvas.height / 2));
+      state.camera.x += (targetCamX - state.camera.x) * 0.12;
+      state.camera.y += (targetCamY - state.camera.y) * 0.12;
+
+      let nearest = -1;
+      let bestDist = 74;
+      GAME_CONFIG.chapters.forEach((chap, idx) => {
+        const d = Math.hypot(state.player.x - chap.x, state.player.y - chap.y);
+        if (d < bestDist) {
+          bestDist = d;
+          nearest = idx;
+        }
+      });
+
+      if (nearest !== state.nearChapterIndex) {
+        state.nearChapterIndex = nearest;
+        const promptEl = document.getElementById('interact-prompt');
+        const btnEl = document.getElementById('btn-interact');
+        if (nearest >= 0) {
+          btnEl.textContent = `🎁 Смотреть: ${GAME_CONFIG.chapters[nearest].shortLabel}`;
+          promptEl.classList.add('visible');
+        } else {
+          promptEl.classList.remove('visible');
+        }
+      }
+
+      updateSeasonHud();
+    }
+
+    function updateSeasonHud() {
+      const season = getSeasonAtX(state.player.x);
+      if (season !== state.currentSeason) {
+        state.currentSeason = season;
+        if (state.audioUnlocked && state.soundEnabled) {
+          startSeasonMusic(season);
+          showToast(`🎵 ${SEASON_MUSIC[season].label}`);
+        }
+      }
+      const dot = document.getElementById('season-dot');
+      const label = document.getElementById('season-label');
+      const map = {
+        spring: { color: '#f472b6', text: 'Весна · 20 мая' },
+        summer: { color: '#4ade80', text: 'Лето · Июнь – Август' },
+        autumn: { color: '#f97316', text: 'Осень · Сентябрь – Ноябрь' },
+        winter: { color: '#38bdf8', text: 'Зима · Новый год' }
+      };
+      dot.style.background = map[season].color;
+      dot.style.color = map[season].color;
+      label.textContent = map[season].text;
+    }
+
+    function renderGame() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(-Math.round(state.camera.x), -Math.round(state.camera.y));
+
+      drawWorldGround();
+
+      const renderables = [];
+      props.forEach(p => renderables.push({ y: p.y, draw: () => drawProp(p) }));
+      GAME_CONFIG.chapters.forEach((c, idx) => renderables.push({ y: c.y, draw: () => drawChest(c, idx) }));
+      renderables.push({
+        y: state.partner.y,
+        draw: () => drawPixelCharacter(state.partner.x, state.partner.y, state.partner.dir, state.partner.step, true, state.names.partner)
+      });
+      renderables.push({
+        y: state.player.y,
+        draw: () => drawPixelCharacter(state.player.x, state.player.y, state.player.dir, state.player.step, false, state.names.player)
+      });
+
+      renderables.sort((a, b) => a.y - b.y);
+      renderables.forEach(r => r.draw());
+
+      updateAndDrawParticles();
+      ctx.restore();
+    }
+
+    function loop() {
+      updateGame();
+      renderGame();
+      requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // ЯРКИЕ ПИКСЕЛЬНЫЕ СЦЕНКИ ДЛЯ ПОЛАРОИДА
+    // =========================================================================
+    function drawPolaroidFallbackArt(theme) {
+      const c = document.getElementById('polaroid-art');
+      const g = c.getContext('2d');
+      const w = c.width;
+      const h = c.height;
+
+      const skies = {
+        sakura: ['#fbcfe8', '#fde68a', '#4ade80'],
+        sun: ['#38bdf8', '#fef08a', '#22c55e'],
+        lake: ['#f472b6', '#fb923c', '#0284c7'],
+        stars: ['#1e1b4b', '#312e81', '#0f172a'],
+        leaves: ['#fdba74', '#fef08a', '#d97706'],
+        coffee: ['#7c2d12', '#b45309', '#451a03'],
+        lamp: ['#1e293b', '#334155', '#e2e8f0'],
+        newyear: ['#0f172a', '#1e3a8a', '#f1f5f9']
+      };
+      const [top, mid, ground] = skies[theme] || skies.sakura;
+
+      const sg = g.createLinearGradient(0, 0, 0, h * 0.72);
+      sg.addColorStop(0, top);
+      sg.addColorStop(1, mid);
+      g.fillStyle = sg;
+      g.fillRect(0, 0, w, h);
+
+      g.fillStyle = ground;
+      g.fillRect(0, h * 0.66, w, h * 0.34);
+
+      if (theme === 'sakura') {
+        g.fillStyle = '#5c4033'; g.fillRect(20, 86, 20, 114);
+        g.fillStyle = '#ec4899'; g.fillRect(2, 26, 84, 68);
+        g.fillStyle = '#f9a8d4'; g.fillRect(10, 34, 64, 52);
+        [[112, 60], [150, 84], [190, 52], [138, 128], [202, 114], [90, 148]].forEach(([px, py]) => {
+          g.fillStyle = '#f472b6'; g.fillRect(px, py, 6, 6);
+        });
+      } else if (theme === 'sun') {
+        g.fillStyle = '#fde047';
+        g.beginPath(); g.arc(w * 0.76, h * 0.22, 28, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#f8fafc';
+        g.fillRect(28, 42, 46, 14); g.fillRect(38, 34, 26, 10);
+        g.fillStyle = '#fb7185'; g.fillRect(42, 232, 6, 6); g.fillRect(178, 224, 6, 6);
+        g.fillStyle = '#facc15'; g.fillRect(62, 246, 6, 6); g.fillRect(198, 242, 6, 6);
+      } else if (theme === 'lake') {
+        g.fillStyle = '#fef08a';
+        g.beginPath(); g.arc(w * 0.5, h * 0.58, 30, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#38bdf8';
+        g.fillRect(0, h * 0.66, w, h * 0.34);
+        g.fillStyle = '#fde047';
+        g.fillRect(88, 212, 64, 5); g.fillRect(96, 228, 48, 5); g.fillRect(106, 244, 28, 4);
+      } else if (theme === 'stars') {
+        g.fillStyle = '#fef08a';
+        [[24, 28], [62, 44], [108, 22], [154, 40], [198, 26], [184, 88], [40, 96], [134, 78]].forEach(([sx, sy]) => {
+          g.fillRect(sx, sy, 4, 4);
+        });
+        g.fillStyle = '#38bdf8'; g.fillRect(148, 56, 36, 3);
+        g.fillStyle = '#ffffff'; g.fillRect(144, 55, 6, 5);
+      } else if (theme === 'leaves') {
+        g.fillStyle = '#78350f'; g.fillRect(182, 92, 18, 108);
+        g.fillStyle = '#ef4444'; g.fillRect(144, 30, 82, 68);
+        g.fillStyle = '#f59e0b'; g.fillRect(156, 40, 58, 48);
+        [[36, 72], [84, 52], [122, 98], [60, 136], [140, 150]].forEach(([lx, ly]) => {
+          g.fillStyle = '#f97316'; g.fillRect(lx, ly, 7, 7);
+        });
+      } else if (theme === 'coffee') {
+        g.fillStyle = '#92400e'; g.fillRect(28, h * 0.72, w - 56, 18);
+        g.fillStyle = '#fef3c7'; g.fillRect(82, h * 0.62, 22, 24); g.fillRect(136, h * 0.62, 22, 24);
+        g.fillStyle = '#f472b6'; g.fillRect(86, h * 0.68, 14, 5); g.fillRect(140, h * 0.68, 14, 5);
+        g.fillStyle = 'rgba(255,255,255,0.65)';
+        g.fillRect(89, h * 0.54, 4, 12); g.fillRect(143, h * 0.53, 4, 12);
+      } else if (theme === 'lamp') {
+        g.fillStyle = '#0f172a'; g.fillRect(182, 58, 8, 142);
+        g.fillStyle = '#fde047'; g.fillRect(174, 52, 24, 14);
+        g.fillStyle = 'rgba(254, 240, 138, 0.28)';
+        g.beginPath(); g.arc(186, 62, 48, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#ffffff';
+        [[30, 32], [70, 56], [116, 40], [150, 96], [48, 124], [198, 136]].forEach(([sx, sy]) => g.fillRect(sx, sy, 4, 4));
+      } else if (theme === 'newyear') {
+        // Fireworks
+        [['#f472b6', 54, 56], ['#38bdf8', 120, 42], ['#facc15', 182, 60]].forEach(([col, fx, fy]) => {
+          g.fillStyle = col;
+          g.fillRect(fx, fy - 14, 4, 8); g.fillRect(fx, fy + 8, 4, 8);
+          g.fillRect(fx - 14, fy, 8, 4); g.fillRect(fx + 8, fy, 8, 4);
+          g.fillRect(fx - 9, fy - 9, 5, 5); g.fillRect(fx + 6, fy + 6, 5, 5);
+        });
+        g.fillStyle = '#15803d';
+        g.fillRect(144, 142, 68, 24);
+        g.fillRect(156, 118, 44, 24);
+        g.fillRect(166, 94, 24, 24);
+        g.fillStyle = '#facc15'; g.fillRect(174, 80, 8, 10);
+        g.fillStyle = '#ef4444'; g.fillRect(162, 148, 6, 6); g.fillRect(184, 126, 6, 6);
+        g.fillStyle = '#38bdf8'; g.fillRect(188, 152, 6, 6); g.fillRect(172, 104, 6, 6);
+      }
+
+      // Жангир (left, blue hoodie)
+      g.fillStyle = '#3b82f6'; g.fillRect(w * 0.32, h * 0.49, 24, 48);
+      g.fillStyle = '#fde6d2'; g.fillRect(w * 0.34, h * 0.39, 20, 16);
+      g.fillStyle = '#451a03'; g.fillRect(w * 0.33, h * 0.36, 22, 7);
+
+      // Арина (right, pink sweater + dark hair + yellow hairpin)
+      g.fillStyle = '#f472b6'; g.fillRect(w * 0.50, h * 0.51, 22, 46);
+      g.fillStyle = '#fde6d2'; g.fillRect(w * 0.51, h * 0.41, 20, 16);
+      g.fillStyle = '#18181b'; g.fillRect(w * 0.50, h * 0.38, 22, 18);
+      g.fillStyle = '#facc15'; g.fillRect(w * 0.59, h * 0.41, 5, 4);
+
+      // Floating pixel heart
+      g.fillStyle = '#fb7185';
+      g.fillRect(w * 0.45, h * 0.27, 6, 6);
+      g.fillRect(w * 0.49, h * 0.27, 6, 6);
+      g.fillRect(w * 0.44, h * 0.29, 16, 6);
+      g.fillRect(w * 0.46, h * 0.31, 10, 5);
+    }
+
+    function openChapterModal(idx) {
+      if (idx < 0 || idx >= GAME_CONFIG.chapters.length) return;
+      state.activeChapterIndex = idx;
+      const chap = GAME_CONFIG.chapters[idx];
+      const wasNew = !state.opened.has(chap.id);
+      state.opened.add(chap.id);
+      saveLocalProgress();
+      renderChapterBar();
+      upsertChapterCloud(chap.id, { opened: true, caption: chap.text, photo_url: state.customPhotos[chap.id] || null });
+
+      document.getElementById('modal-badge').textContent = chap.badge;
+      document.getElementById('modal-title').textContent = chap.title;
+      document.getElementById('modal-text').value = chap.text;
+      document.getElementById('modal-date').textContent = chap.date;
+
+      const imgEl = document.getElementById('polaroid-img');
+      const artEl = document.getElementById('polaroid-art');
+      const resetBtn = document.getElementById('btn-reset-photo');
+      const customSrc = state.customPhotos[chap.id] || chap.photoUrl;
+      if (customSrc) {
+        imgEl.src = customSrc;
+        imgEl.style.display = 'block';
+        artEl.style.display = 'none';
+        resetBtn.style.display = state.customPhotos[chap.id] ? 'flex' : 'none';
+      } else {
+        imgEl.style.display = 'none';
+        artEl.style.display = 'block';
+        resetBtn.style.display = 'none';
+        drawPolaroidFallbackArt(chap.artTheme);
+      }
+
+      document.getElementById('btn-prev-chap').disabled = idx === 0;
+      document.getElementById('btn-next-chap').disabled = idx === GAME_CONFIG.chapters.length - 1;
+      document.getElementById('polaroid-modal').classList.add('open');
+
+      playChime(chap.id === 'december' ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : [523.25, 659.25, 783.99]);
+
+      if (wasNew && state.opened.size === GAME_CONFIG.chapters.length) {
+        showToast('Все 8 глав открыты! С Новым годом, Арина! 🎉');
+      }
+    }
+
+    function closePolaroidModal() {
+      document.getElementById('polaroid-modal').classList.remove('open');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove('show'), 3600);
+    }
+
+    function renderChapterBar() {
+      const bar = document.getElementById('chapter-bar');
+      bar.innerHTML = '';
+      GAME_CONFIG.chapters.forEach((chap, idx) => {
+        const btn = document.createElement('button');
+        const isOpened = state.opened.has(chap.id);
+        btn.className = 'chap-chip' + (isOpened ? ' opened' : '');
+        btn.textContent = (isOpened ? '✓ ' : '') + chap.shortLabel;
+        btn.title = `Перейти к главе: ${chap.title}`;
+        btn.addEventListener('click', () => {
+          state.player.x = chap.x;
+          state.player.y = chap.y + 42;
+          state.partner.x = chap.x - 36;
+          state.partner.y = chap.y + 46;
+          openChapterModal(idx);
+        });
+        bar.appendChild(btn);
+      });
+      document.getElementById('progress-count').textContent = `${state.opened.size} / ${GAME_CONFIG.chapters.length}`;
+    }
+
+    // =========================================================================
+    // СОБЫТИЯ И ИНИЦИАЛИЗАЦИЯ
+    // =========================================================================
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      renderGame();
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    window.addEventListener('keydown', e => {
+      const tag = (document.activeElement && document.activeElement.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') {
+        if (e.code === 'Escape') {
+          closePolaroidModal();
+          document.getElementById('settings-modal').classList.remove('open');
+        }
+        return;
+      }
+      state.keys[e.code] = true;
+      if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
+        if (document.getElementById('polaroid-modal').classList.contains('open')) {
+          if (e.code === 'Enter') closePolaroidModal();
+        } else if (state.nearChapterIndex >= 0) {
+          e.preventDefault();
+          openChapterModal(state.nearChapterIndex);
+        }
+      }
+      if (e.code === 'Escape') {
+        closePolaroidModal();
+        document.getElementById('settings-modal').classList.remove('open');
+      }
+    });
+
+    window.addEventListener('keyup', e => {
+      state.keys[e.code] = false;
+    });
+
+    canvas.addEventListener('click', e => {
+      initAudio();
+      const rect = canvas.getBoundingClientRect();
+      const wx = (e.clientX - rect.left) + state.camera.x;
+      const wy = (e.clientY - rect.top) + state.camera.y;
+      GAME_CONFIG.chapters.forEach((chap, idx) => {
+        if (Math.hypot(wx - chap.x, wy - chap.y) < 40) {
+          if (Math.hypot(state.player.x - chap.x, state.player.y - chap.y) < 95) {
+            openChapterModal(idx);
+          } else {
+            showToast('Подойди поближе к сундуку!');
+          }
+        }
+      });
+    });
+
+    // Analog Joystick
+    (function setupJoystick() {
+      const base = document.getElementById('joystick-base');
+      const knob = document.getElementById('joystick-knob');
+      const maxRadius = 36;
+      let dragging = false;
+      let pointerId = null;
+
+      function updateFromEvent(e) {
+        const rect = base.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        let dx = e.clientX - cx;
+        let dy = e.clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxRadius) {
+          dx = (dx / dist) * maxRadius;
+          dy = (dy / dist) * maxRadius;
+        }
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        state.joyVec.x = dx / maxRadius;
+        state.joyVec.y = dy / maxRadius;
+      }
+
+      function resetJoystick() {
+        dragging = false;
+        pointerId = null;
+        base.classList.remove('active');
+        knob.style.transform = 'translate(0px, 0px)';
+        state.joyVec.x = 0;
+        state.joyVec.y = 0;
+      }
+
+      base.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        initAudio();
+        dragging = true;
+        pointerId = e.pointerId;
+        base.setPointerCapture(pointerId);
+        base.classList.add('active');
+        updateFromEvent(e);
+      });
+
+      base.addEventListener('pointermove', e => {
+        if (!dragging || e.pointerId !== pointerId) return;
+        updateFromEvent(e);
+      });
+
+      base.addEventListener('pointerup', e => {
+        if (e.pointerId === pointerId) resetJoystick();
+      });
+
+      base.addEventListener('pointercancel', resetJoystick);
+    })();
+
+    document.getElementById('btn-joystick').addEventListener('click', () => {
+      state.joystickVisible = !state.joystickVisible;
+      document.getElementById('joystick-wrap').classList.toggle('hidden', !state.joystickVisible);
+    });
+
+    document.getElementById('btn-interact').addEventListener('click', () => {
+      if (state.nearChapterIndex >= 0) openChapterModal(state.nearChapterIndex);
+    });
+
+    document.getElementById('btn-close-modal').addEventListener('click', closePolaroidModal);
+    document.getElementById('polaroid-modal').addEventListener('click', e => {
+      if (e.target.id === 'polaroid-modal') closePolaroidModal();
+    });
+
+    document.getElementById('btn-prev-chap').addEventListener('click', () => {
+      if (state.activeChapterIndex > 0) openChapterModal(state.activeChapterIndex - 1);
+    });
+    document.getElementById('btn-next-chap').addEventListener('click', () => {
+      if (state.activeChapterIndex < GAME_CONFIG.chapters.length - 1) openChapterModal(state.activeChapterIndex + 1);
+    });
+
+    document.getElementById('btn-save-caption').addEventListener('click', async () => {
+      if (state.activeChapterIndex < 0) return;
+      const chap = GAME_CONFIG.chapters[state.activeChapterIndex];
+      chap.text = document.getElementById('modal-text').value;
+      saveLocalProgress();
+      await upsertChapterCloud(chap.id, { caption: chap.text, opened: true });
+      showToast(supa ? 'Подпись сохранена в Supabase!' : 'Подпись сохранена локально!');
+    });
+
+    document.getElementById('photo-input').addEventListener('change', async e => {
+      const file = e.target.files[0];
+      if (!file || state.activeChapterIndex < 0) return;
+      const chap = GAME_CONFIG.chapters[state.activeChapterIndex];
+
+      // Immediate local preview
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const dataUrl = ev.target.result;
+        state.customPhotos[chap.id] = dataUrl;
+        savePhotoLocal(chap.id, dataUrl);
+        const imgEl = document.getElementById('polaroid-img');
+        imgEl.src = dataUrl;
+        imgEl.style.display = 'block';
+        document.getElementById('polaroid-art').style.display = 'none';
+        document.getElementById('btn-reset-photo').style.display = 'flex';
+      };
+      reader.readAsDataURL(file);
+
+      // Upload to Supabase Storage if configured
+      if (supa) {
+        showToast('Загружаю фото в облако...');
+        try {
+          const publicUrl = await uploadPhotoToCloud(chap.id, file);
+          if (publicUrl) {
+            state.customPhotos[chap.id] = publicUrl;
+            await upsertChapterCloud(chap.id, { photo_url: publicUrl, caption: chap.text, opened: true });
+            showToast('Фото сохранено в Supabase — видно на всех устройствах!');
+          }
+        } catch (err) {
+          showToast('Не удалось загрузить в облако, сохранено локально.');
+        }
+      } else {
+        showToast('Фото сохранено локально!');
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-reset-photo').addEventListener('click', async () => {
+      if (state.activeChapterIndex < 0) return;
+      const chap = GAME_CONFIG.chapters[state.activeChapterIndex];
+      delete state.customPhotos[chap.id];
+      deletePhotoLocal(chap.id);
+      await upsertChapterCloud(chap.id, { photo_url: null });
+      document.getElementById('polaroid-img').style.display = 'none';
+      document.getElementById('polaroid-art').style.display = 'block';
+      document.getElementById('btn-reset-photo').style.display = 'none';
+      drawPolaroidFallbackArt(chap.artTheme);
+    });
+
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('btn-sound').textContent = state.soundEnabled ? '🔊 Звук' : '🔇 Без звука';
+      if (state.soundEnabled) {
+        initAudio();
+        if (state.musicGain && state.audioCtx) {
+          state.musicGain.gain.setValueAtTime(1, state.audioCtx.currentTime);
+        }
+        startSeasonMusic(state.currentSeason);
+        playChime([659.25, 783.99]);
+      } else {
+        stopSeasonMusic();
+        if (state.musicGain && state.audioCtx) {
+          state.musicGain.gain.setValueAtTime(0, state.audioCtx.currentTime);
+        }
+      }
+    });
+
+    window.addEventListener('pointerdown', () => {
+      if (!state.audioUnlocked && state.soundEnabled) initAudio();
+    }, { once: true });
+
+    document.getElementById('btn-settings').addEventListener('click', () => {
+      document.getElementById('input-player-name').value = state.names.player;
+      document.getElementById('input-partner-name').value = state.names.partner;
+      document.getElementById('settings-modal').classList.add('open');
+    });
+
+    document.getElementById('btn-cancel-settings').addEventListener('click', () => {
+      document.getElementById('settings-modal').classList.remove('open');
+    });
+
+    document.getElementById('btn-save-settings').addEventListener('click', async () => {
+      const p = document.getElementById('input-player-name').value.trim();
+      const g = document.getElementById('input-partner-name').value.trim();
+      if (p) state.names.player = p;
+      if (g) state.names.partner = g;
+      saveLocalProgress();
+      await saveSettingsCloud();
+      document.getElementById('settings-modal').classList.remove('open');
+      showToast(`Имена обновлены: ${state.names.player} и ${state.names.partner}`);
+    });
+
+    const SEASON_LABELS_UI = [
+      { key: 'spring', label: '🌸 Весна (20 мая)' },
+      { key: 'summer', label: '☀️ Лето (Июнь–Август)' },
+      { key: 'autumn', label: '🍂 Осень (Сентябрь–Ноябрь)' },
+      { key: 'winter', label: '❄️ Зима (Новый год)' }
+    ];
+
+    function renderMusicModal() {
+      const container = document.getElementById('music-rows');
+      container.innerHTML = '';
+      SEASON_LABELS_UI.forEach(({ key, label }) => {
+        const hasCustom = Boolean(state.customMusic[key]);
+        const row = document.createElement('div');
+        row.className = 'music-row';
+
+        const head = document.createElement('div');
+        head.className = 'music-row-head';
+        head.innerHTML = `<span>${label}</span>`;
+        const status = document.createElement('span');
+        status.className = 'music-status' + (hasCustom ? ' custom' : '');
+        status.textContent = hasCustom ? (state.customMusicNames[key] || 'Свой трек') : 'Встроенная мелодия';
+        head.appendChild(status);
+        row.appendChild(head);
+
+        const controls = document.createElement('div');
+        controls.className = 'music-controls';
+
+        const urlInput = document.createElement('input');
+        urlInput.type = 'text';
+        urlInput.placeholder = 'Прямая ссылка на MP3...';
+        urlInput.value = hasCustom && !state.customMusic[key].startsWith('data:') ? state.customMusic[key] : '';
+        controls.appendChild(urlInput);
+
+        const applyBtn = document.createElement('button');
+        applyBtn.className = 'music-mini-btn';
+        applyBtn.textContent = 'ОК';
+        applyBtn.title = 'Применить ссылку';
+        applyBtn.addEventListener('click', async () => {
+          const val = urlInput.value.trim();
+          if (!val) return;
+          state.customMusic[key] = val;
+          state.customMusicNames[key] = 'Ссылка на аудио';
+          saveLocalProgress();
+          await saveSettingsCloud();
+          renderMusicModal();
+          if (state.currentSeason === key && state.soundEnabled) startSeasonMusic(key);
+          showToast(`Трек сохранён: ${label}`);
+        });
+        controls.appendChild(applyBtn);
+
+        const fileLabel = document.createElement('label');
+        fileLabel.className = 'music-mini-btn';
+        fileLabel.textContent = 'MP3';
+        fileLabel.title = 'Загрузить аудиофайл с устройства';
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'audio/*';
+        fileInput.style.display = 'none';
+        fileInput.addEventListener('change', async e => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = async ev => {
+            const dataUrl = ev.target.result;
+            state.customMusic[key] = dataUrl;
+            state.customMusicNames[key] = file.name.slice(0, 22);
+            await saveAudioLocal(key, dataUrl, state.customMusicNames[key]);
+            renderMusicModal();
+            if (state.currentSeason === key && state.soundEnabled) startSeasonMusic(key);
+          };
+          reader.readAsDataURL(file);
+
+          if (supa) {
+            showToast('Загружаю трек в Supabase...');
+            try {
+              const publicUrl = await uploadAudioToCloud(key, file);
+              if (publicUrl) {
+                state.customMusic[key] = publicUrl;
+                state.customMusicNames[key] = file.name.slice(0, 22);
+                saveLocalProgress();
+                await saveSettingsCloud();
+                renderMusicModal();
+                if (state.currentSeason === key && state.soundEnabled) startSeasonMusic(key);
+                showToast('Трек загружен в облако!');
+              }
+            } catch (_) {
+              showToast('Сохранено локально (не удалось загрузить в облако).');
+            }
+          } else {
+            showToast(`Трек загружен локально: ${file.name}`);
+          }
+          e.target.value = '';
+        });
+        fileLabel.appendChild(fileInput);
+        controls.appendChild(fileLabel);
+
+        const resetBtn = document.createElement('button');
+        resetBtn.className = 'music-mini-btn danger';
+        resetBtn.textContent = '✕';
+        resetBtn.title = 'Вернуть встроенную мелодию';
+        resetBtn.style.display = hasCustom ? 'inline-flex' : 'none';
+        resetBtn.addEventListener('click', async () => {
+          state.customMusic[key] = '';
+          state.customMusicNames[key] = '';
+          await deleteAudioLocal(key);
+          saveLocalProgress();
+          await saveSettingsCloud();
+          renderMusicModal();
+          if (state.currentSeason === key && state.soundEnabled) startSeasonMusic(key);
+          showToast('Возвращена встроенная мелодия');
+        });
+        controls.appendChild(resetBtn);
+
+        row.appendChild(controls);
+        container.appendChild(row);
+      });
+    }
+
+    document.getElementById('btn-music-settings').addEventListener('click', () => {
+      renderMusicModal();
+      document.getElementById('music-modal').classList.add('open');
+    });
+
+    document.getElementById('btn-close-music').addEventListener('click', () => {
+      document.getElementById('music-modal').classList.remove('open');
+    });
+
+    document.getElementById('music-modal').addEventListener('click', e => {
+      if (e.target.id === 'music-modal') {
+        document.getElementById('music-modal').classList.remove('open');
+      }
+    });
+
+    window.onload = () => {
+      resizeCanvas();
+      renderChapterBar();
+      syncFromSupabase();
+      loop();
+    };
+  </script>
+</body>
+</html>
