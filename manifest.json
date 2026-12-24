@@ -1,0 +1,19 @@
+{
+  "name": "Жангир и Арина — Наш год",
+  "short_name": "Наш год",
+  "description": "Интерактивная пиксельная игра с 20 мая до Нового года",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

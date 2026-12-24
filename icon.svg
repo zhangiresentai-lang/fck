@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" shape-rendering="crispEdges">
+  <rect width="64" height="64" rx="14" fill="#0f172a"/>
+  <!-- Soft glow -->
+  <rect x="8" y="8" width="48" height="48" rx="10" fill="#1e293b"/>
+  <!-- Sparkles -->
+  <rect x="12" y="12" width="4" height="4" fill="#fde047"/>
+  <rect x="48" y="14" width="4" height="4" fill="#38bdf8"/>
+  <rect x="50" y="44" width="4" height="4" fill="#f9a8d4"/>
+  <rect x="11" y="46" width="3" height="3" fill="#4ade80"/>
+  <!-- Pixel Heart -->
+  <rect x="18" y="19" width="10" height="6" fill="#fb7185"/>
+  <rect x="36" y="19" width="10" height="6" fill="#fb7185"/>
+  <rect x="14" y="23" width="36" height="10" fill="#f43f5e"/>
+  <rect x="18" y="23" width="6" height="4" fill="#fecdd3"/>
+  <rect x="18" y="33" width="28" height="6" fill="#f43f5e"/>
+  <rect x="22" y="39" width="20" height="5" fill="#e11d48"/>
+  <rect x="26" y="44" width="12" height="5" fill="#e11d48"/>
+  <rect x="30" y="49" width="4" height="4" fill="#be123c"/>
+</svg>
